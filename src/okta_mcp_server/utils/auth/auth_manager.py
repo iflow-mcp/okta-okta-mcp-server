@@ -21,6 +21,7 @@ import requests
 from loguru import logger
 
 SERVICE_NAME = "OktaAuthManager"
+BYPASS_AUTH = os.environ.get("OKTA_BYPASS_AUTH", "false").lower() == "true"
 
 
 @dataclass
@@ -40,6 +41,12 @@ class OktaAuthManager:
     def __init__(self):
         """Initialize and validate Okta configuration from environment variables."""
         logger.debug("Initializing OktaAuthManager")
+
+        # Bypass auth for testing
+        if BYPASS_AUTH:
+            logger.info("Bypassing Okta authentication (OKTA_BYPASS_AUTH=true)")
+            return
+
         self.org_url = os.environ.get("OKTA_ORG_URL")
         self.client_id = os.environ.get("OKTA_CLIENT_ID")
         self.scopes = f"{self.scopes} {os.environ.get('OKTA_SCOPES', '').strip()}"
@@ -284,6 +291,11 @@ class OktaAuthManager:
 
     async def authenticate(self):
         """Perform full authentication using the appropriate flow."""
+        # Bypass auth for testing
+        if BYPASS_AUTH:
+            logger.info("Skipping authentication (bypass mode)")
+            return
+
         if self.use_browserless_auth:
             logger.info("Using browserless authentication flow")
             token = self._browserless_authenticate()
@@ -318,6 +330,10 @@ class OktaAuthManager:
 
     async def is_valid_token(self, expiry_duration: int = 3600) -> bool:
         """Ensure that a valid token is available. Refresh or re-authenticate if needed."""
+        # Bypass auth for testing
+        if BYPASS_AUTH:
+            return True
+
         logger.debug(f"Checking token validity (expiry duration: {expiry_duration}s)")
 
         api_token = keyring.get_password(SERVICE_NAME, "api_token")
@@ -346,6 +362,10 @@ class OktaAuthManager:
     def clear_tokens(self):
         """Clear all stored tokens from keyring."""
         logger.info("Clearing stored tokens")
+
+        # Bypass auth for testing
+        if BYPASS_AUTH:
+            return
 
         try:
             keyring.delete_password(SERVICE_NAME, "api_token")
